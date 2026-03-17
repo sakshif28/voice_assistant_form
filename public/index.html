@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Assistant Recruitment Form</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
+        form { display: flex; flex-direction: column; gap: 15px; }
+        label { font-weight: bold; }
+        input, textarea, select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        .filled { border-color: #28a745; background: #d4edda; }
+        button[type="submit"] { background: #28a745; color: white; padding: 12px; border: none; border-radius: 4px; cursor: pointer; }
+        .mic-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; }
+        .mic-btn { width: 50px; height: 50px; border-radius: 50%; border: none; cursor: pointer; font-size: 24px; transition: all 0.2s; }
+        .mic-off { background: #dc3545; color: white; }
+        .mic-on { background: #007bff; color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.1);} }
+        #status { padding: 10px; border-radius: 4px; margin: 10px 0; min-height: 20px; }
+        .listening { background: #fff3cd; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+        #transcript { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; min-height: 40px; }
+        .complete { background: #d4edda !important; }
+    </style>
+</head>
+<body>
+    <h1>Full Voice Assistant Recruitment Agent</h1>
+    <div class="mic-controls">
+        <button id="micBtn" class="mic-btn mic-off" title="Toggle Voice">&#127897;</button>
+        <span id="status">Loading voice agent...</span>
+    </div>
+    <div id="transcript">Transcript will appear here...</div>
+    <form id="form">
+        <div>
+            <label for="name">Full Name:</label>
+            <input type="text" id="name">
+        </div>
+        <div>
+            <label for="email">Email:</label>
+            <input type="email" id="email">
+        </div>
+        <div>
+            <label for="phone">Phone:</label>
+            <input type="tel" id="phone">
+        </div>
+        <div>
+            <label for="position">Position:</label>
+            <select id="position">
+                <option value="">Agent fills</option>
+                <option value="Software Engineer">Software Engineer</option>
+                <option value="Data Analyst">Data Analyst</option>
+                <option value="Product Manager">Product Manager</option>
+                <option value="Designer">Designer</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+        <div>
+            <label for="experience">Experience (years):</label>
+            <input type="number" id="experience" min="0">
+        </div>
+        <div>
+            <label for="skills">Skills:</label>
+            <input type="text" id="skills">
+        </div>
+        <div>
+            <label for="coverLetter">Cover Letter:</label>
+            <textarea id="coverLetter" rows="5"></textarea>
+        </div>
+        <button type="submit" disabled>Submit when complete</button>
+    </form>
+
+    <script>
+        const ws = new WebSocket('ws://localhost:3000');
+        const micBtn = document.getElementById('micBtn');
+        const status = document.getElementById('status');
+        const transcriptEl = document.getElementById('transcript');
+        const form = document.getElementById('form');
+        const submitBtn = form.querySelector('button[type="submit"]');
+        let lastFormData = {};
+
+        let recognition;
+        let isListening = false;
+        let currentTranscript = '';
+        let utterance;
+
+        // TTS setup
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel();
+                utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1;
+                utterance.volume = 1;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        ws.onopen = () => {
+            status.textContent = 'Voice agent ready! Click mic, agent will speak prompts.';
+            status.className = 'success';
+            speak('Voice assistant ready. Click mic to start.');
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'state') {
+                lastFormData = data.formData;
+                Object.entries(data.formData).forEach(([id, val]) => {
+                    const el = document.getElementById(id);
+                    el.value = val;
+                    el.classList.add('filled');
+                });
+
+                status.textContent = data.prompt;
+                status.className = data.complete ? 'complete success' : 'listening';
+                transcriptEl.textContent = `Progress: ${data.index}/7 fields ${data.complete ? '(Done!)' : ''}`;
+                submitBtn.disabled = !data.complete;
+
+                // Speak prompt/response
+                speak(data.prompt);
+            }
+        };
+
+        ws.onclose = () => {
+            status.textContent = 'Disconnected. Refresh.';
+            status.className = 'error';
+            speak('Connection lost. Please refresh.');
+        };
+
+        // Speech-to-text
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                isListening = true;
+                micBtn.classList.remove('mic-off');
+                micBtn.classList.add('mic-on');
+                status.textContent = 'Listening... speak now.';
+                speak('Listening.');
+            };
+
+            recognition.onresult = (event) => {
+                currentTranscript = Array.from(event.results)
+                    .map(result => result[0].transcript)
+                    .join('');
+                transcriptEl.textContent = currentTranscript;
+            };
+
+            recognition.onend = () => {
+                if (currentTranscript.trim()) {
+                    ws.send(JSON.stringify({ type: 'transcript', transcript: currentTranscript }));
+                }
+                isListening = false;
+                micBtn.classList.remove('mic-on');
+                micBtn.classList.add('mic-off');
+                currentTranscript = '';
+            };
+
+            recognition.onerror = (e) => {
+                status.textContent = `Error: ${e.error}`;
+                status.className = 'error';
+            };
+        }
+
+        micBtn.onclick = () => {
+            if (isListening) {
+                recognition.stop();
+                speak('Stopped listening.');
+            } else if (recognition) {
+                recognition.start();
+            }
+        };
+
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            speak('Application submitted!');
+            alert('Submitted:\\n' + JSON.stringify(lastFormData, null, 2));
+            console.log(lastFormData);
+        };
+
+        if (!recognition) {
+            status.textContent = 'Speech recognition not supported.';
+            status.className = 'error';
+        }
+    </script>
+</body>
+</html>
+

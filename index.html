@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recruitment Form with Voice Assistant</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
+        form { display: flex; flex-direction: column; gap: 15px; }
+        label { font-weight: bold; }
+        input, textarea, select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button[type="submit"] { background: #28a745; color: white; padding: 12px; border: none; border-radius: 4px; cursor: pointer; }
+        .mic-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; }
+        .mic-btn { width: 50px; height: 50px; border-radius: 50%; border: none; cursor: pointer; font-size: 24px; transition: transform 0.2s; }
+        .mic-off { background: #dc3545; color: white; }
+        .mic-on { background: #007bff; color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        #status { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .listening { background: #fff3cd; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+        .field-filled { background: #d4edda; }
+    </style>
+</head>
+<body>
+    <h1>Recruitment Application Form</h1>
+    <div class="mic-controls">
+        <button id="micBtn" class="mic-btn mic-off" title="Start Voice Input">&#127897;</button>
+        <span id="status">Click the mic to start voice-guided form filling.</span>
+    </div>
+    <form id="recruitmentForm">
+        <div>
+            <label for="name">Full Name:</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+        <div>
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" required>
+        </div>
+        <div>
+            <label for="phone">Phone Number:</label>
+            <input type="tel" id="phone" name="phone" required>
+        </div>
+        <div>
+            <label for="position">Desired Position:</label>
+            <select id="position" name="position" required>
+                <option value="">Select a position</option>
+                <option value="Software Engineer">Software Engineer</option>
+                <option value="Data Analyst">Data Analyst</option>
+                <option value="Product Manager">Product Manager</option>
+                <option value="Designer">Designer</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+        <div>
+            <label for="experience">Years of Experience:</label>
+            <input type="number" id="experience" name="experience" min="0" required>
+        </div>
+        <div>
+            <label for="skills">Key Skills (comma-separated):</label>
+            <input type="text" id="skills" name="skills" required>
+        </div>
+        <div>
+            <label for="coverLetter">Cover Letter / Why You Fit:</label>
+            <textarea id="coverLetter" name="coverLetter" rows="5" required></textarea>
+        </div>
+        <button type="submit">Submit Application</button>
+    </form>
+
+    <script>
+        const form = document.getElementById('recruitmentForm');
+        const micBtn = document.getElementById('micBtn');
+        const status = document.getElementById('status');
+
+        // Form fields in sequential order for Q&A
+        const fields = [
+            { id: 'name', prompt: 'What is your full name?', extract: (text) => text.match(/([A-Za-z\s]+)/)?.[1]?.trim() || '' },
+            { id: 'email', prompt: 'What is your email address?', extract: (text) => text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/)?.[1] || '' },
+            { id: 'phone', prompt: 'What is your phone number?', extract: (text) => text.match(/(\+?[\d\s\-\(\)]{10,})/)?.[1]?.trim() || '' },
+            { id: 'position', prompt: 'What position are you applying for? Options: Software Engineer, Data Analyst, Product Manager, Designer, Other.', 
+              extract: (text) => {
+                const pos = ['Software Engineer', 'Data Analyst', 'Product Manager', 'Designer', 'Other'].find(p => text.toLowerCase().includes(p.toLowerCase()));
+                return pos || '';
+              } },
+            { id: 'experience', prompt: 'How many years of experience do you have?', extract: (text) => {
+                const num = text.match(/(\d+)/);
+                return num ? num[1] : '';
+              } },
+            { id: 'skills', prompt: 'What are your key skills? List them separated by commas.', extract: (text) => {
+                const skills = text.match(/[A-Za-z\s]+/g)?.join(', ') || '';
+                return skills;
+              } },
+            { id: 'coverLetter', prompt: 'Tell me about yourself and why you are a good fit for this role.', extract: (text) => text }
+        ];
+
+        let recognition;
+        let currentFieldIndex = 0;
+        let isListening = false;
+
+        // Initialize Speech Recognition
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                isListening = true;
+                micBtn.classList.remove('mic-off');
+                micBtn.classList.add('mic-on');
+                status.textContent = `Listening for: ${fields[currentFieldIndex].prompt}`;
+                status.className = 'listening';
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                status.textContent = `Heard: "${transcript}"`;
+                const field = fields[currentFieldIndex];
+                const value = field.extract(transcript);
+                if (value) {
+                    document.getElementById(field.id).value = value;
+                    document.getElementById(field.id).parentElement.classList.add('field-filled');
+                    status.className = 'success';
+                    status.textContent = `Filled ${field.id}: ${value}. Next: ${fields[currentFieldIndex + 1]?.prompt || 'All fields filled!'}`;
+                    currentFieldIndex++;
+                    if (currentFieldIndex >= fields.length) {
+                        status.textContent = 'All fields filled! You can submit the form.';
+                        checkAllFilled();
+                    }
+                } else {
+                    status.className = 'error';
+                    status.textContent = 'Could not extract info. Please try speaking clearly to the prompt.';
+                }
+            };
+
+            recognition.onerror = (event) => {
+                status.className = 'error';
+                status.textContent = `Error: ${event.error}. Click mic to retry.`;
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                micBtn.classList.remove('mic-on');
+                micBtn.classList.add('mic-off');
+                if (currentFieldIndex < fields.length) {
+                    status.textContent = `Stopped. Click mic for next: ${fields[currentFieldIndex].prompt}`;
+                }
+            };
+        } else {
+            micBtn.disabled = true;
+            status.textContent = 'Speech recognition not supported in this browser.';
+            status.className = 'error';
+        }
+
+        // Mic button toggle
+        micBtn.addEventListener('click', () => {
+            if (isListening) {
+                recognition.stop();
+            } else if (currentFieldIndex < fields.length && recognition) {
+                recognition.start();
+            }
+        });
+
+        // Check if all required fields are filled
+        function checkAllFilled() {
+            const requiredFields = Array.from(form.querySelectorAll('[required]'));
+            const allFilled = requiredFields.every(field => field.value.trim());
+            if (allFilled) {
+                status.textContent = 'All fields are filled! Ready to submit.';
+                status.className = 'success';
+            }
+        }
+
+        // Form submit
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (currentFieldIndex >= fields.length) {
+                alert('Application submitted successfully! (Demo)');
+                // Here you can send data to server
+                console.log(Object.fromEntries(new FormData(form)));
+            } else {
+                alert('Please complete all fields using voice or manually.');
+            }
+        });
+
+        // Reset form/voice
+        status.addEventListener('click', () => {
+            currentFieldIndex = 0;
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                el.value = '';
+                el.parentElement.classList.remove('field-filled');
+            });
+            status.textContent = 'Reset. Click mic to start.';
+            status.className = '';
+        });
+    </script>
+</body>
+</html>
