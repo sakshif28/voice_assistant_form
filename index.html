@@ -1,27 +1,113 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recruitment Form with Voice Assistant</title>
     <style>
-        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
-        form { display: flex; flex-direction: column; gap: 15px; }
-        label { font-weight: bold; }
-        input, textarea, select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
-        button[type="submit"] { background: #28a745; color: white; padding: 12px; border: none; border-radius: 4px; cursor: pointer; }
-        .mic-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; }
-        .mic-btn { width: 50px; height: 50px; border-radius: 50%; border: none; cursor: pointer; font-size: 24px; transition: transform 0.2s; }
-        .mic-off { background: #dc3545; color: white; }
-        .mic-on { background: #007bff; color: white; animation: pulse 1s infinite; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
-        #status { margin: 10px 0; padding: 10px; border-radius: 4px; }
-        .listening { background: #fff3cd; }
-        .error { background: #f8d7da; color: #721c24; }
-        .success { background: #d4edda; color: #155724; }
-        .field-filled { background: #d4edda; }
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        input,
+        textarea,
+        select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        button[type="submit"] {
+            background: #28a745;
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .mic-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .mic-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            font-size: 24px;
+            transition: transform 0.2s;
+        }
+
+        .mic-off {
+            background: #dc3545;
+            color: white;
+        }
+
+        .mic-on {
+            background: #007bff;
+            color: white;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.1);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        #status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .listening {
+            background: #fff3cd;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .field-filled {
+            background: #d4edda;
+        }
     </style>
 </head>
+
 <body>
     <h1>Recruitment Application Form</h1>
     <div class="mic-controls">
@@ -77,19 +163,25 @@
             { id: 'name', prompt: 'What is your full name?', extract: (text) => text.match(/([A-Za-z\s]+)/)?.[1]?.trim() || '' },
             { id: 'email', prompt: 'What is your email address?', extract: (text) => text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/)?.[1] || '' },
             { id: 'phone', prompt: 'What is your phone number?', extract: (text) => text.match(/(\+?[\d\s\-\(\)]{10,})/)?.[1]?.trim() || '' },
-            { id: 'position', prompt: 'What position are you applying for? Options: Software Engineer, Data Analyst, Product Manager, Designer, Other.', 
-              extract: (text) => {
-                const pos = ['Software Engineer', 'Data Analyst', 'Product Manager', 'Designer', 'Other'].find(p => text.toLowerCase().includes(p.toLowerCase()));
-                return pos || '';
-              } },
-            { id: 'experience', prompt: 'How many years of experience do you have?', extract: (text) => {
-                const num = text.match(/(\d+)/);
-                return num ? num[1] : '';
-              } },
-            { id: 'skills', prompt: 'What are your key skills? List them separated by commas.', extract: (text) => {
-                const skills = text.match(/[A-Za-z\s]+/g)?.join(', ') || '';
-                return skills;
-              } },
+            {
+                id: 'position', prompt: 'What position are you applying for? Options: Software Engineer, Data Analyst, Product Manager, Designer, Other.',
+                extract: (text) => {
+                    const pos = ['Software Engineer', 'Data Analyst', 'Product Manager', 'Designer', 'Other'].find(p => text.toLowerCase().includes(p.toLowerCase()));
+                    return pos || '';
+                }
+            },
+            {
+                id: 'experience', prompt: 'How many years of experience do you have?', extract: (text) => {
+                    const num = text.match(/(\d+)/);
+                    return num ? num[1] : '';
+                }
+            },
+            {
+                id: 'skills', prompt: 'What are your key skills? List them separated by commas.', extract: (text) => {
+                    const skills = text.match(/[A-Za-z\s]+/g)?.join(', ') || '';
+                    return skills;
+                }
+            },
             { id: 'coverLetter', prompt: 'Tell me about yourself and why you are a good fit for this role.', extract: (text) => text }
         ];
 
@@ -197,4 +289,5 @@
         });
     </script>
 </body>
+
 </html>
